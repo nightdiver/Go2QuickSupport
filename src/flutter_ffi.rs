@@ -1161,6 +1161,10 @@ pub fn main_get_license() -> String {
 }
 
 pub fn main_get_version() -> String {
+    #[cfg(feature = "go2-quicksupport")]
+    return crate::go2_quick_support::PRODUCT_VERSION.to_owned();
+
+    #[cfg(not(feature = "go2-quicksupport"))]
     get_version()
 }
 

@@ -91,6 +91,25 @@ fn install_android_deps() {
 }
 
 fn main() {
+    for name in [
+        "GO2QS_HBBS_HOST",
+        "GO2QS_HBBR_HOST",
+        "GO2QS_SERVER_PUBLIC_KEY",
+        "GO2QS_VERSION",
+    ] {
+        println!("cargo:rerun-if-env-changed={name}");
+    }
+    if std::env::var_os("CARGO_FEATURE_GO2_QUICKSUPPORT").is_some() {
+        for name in [
+            "GO2QS_HBBS_HOST",
+            "GO2QS_HBBR_HOST",
+            "GO2QS_SERVER_PUBLIC_KEY",
+        ] {
+            if std::env::var(name).map_or(true, |value| value.trim().is_empty()) {
+                panic!("{name} must be set for a Go2QuickSupport build");
+            }
+        }
+    }
     hbb_common::gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]

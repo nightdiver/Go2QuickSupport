@@ -1,0 +1,131 @@
+name: Go2QuickSupport Windows x64
+
+on:
+  workflow_dispatch:
+    inputs:
+      product_version:
+        description: Product version
+        required: true
+        default: 1.5.4-go2.1
+  push:
+    tags: ['go2quicksupport-v*']
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: 3.24.5
+  RUST_VERSION: '1.75'
+  LLVM_VERSION: 15.0.6
+  VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+  GO2QS_HBBS_HOST: ${{ vars.GO2QS_HBBS_HOST }}
+  GO2QS_HBBR_HOST: ${{ vars.GO2QS_HBBR_HOST }}
+  GO2QS_SERVER_PUBLIC_KEY: ${{ secrets.GO2QS_SERVER_PUBLIC_KEY }}
+  GO2QS_VERSION: ${{ inputs.product_version || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
+        with:
+          version: ${{ env.LLVM_VERSION }}
+
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          architecture: x64
+
+      - name: Prepare patched Flutter engine
+        shell: pwsh
+        run: |
+          flutter precache --windows
+          Invoke-WebRequest https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile engine.zip
+          if ((Get-FileHash engine.zip -Algorithm SHA256).Hash -ne 'EC8CABF36EE4FF24C8D98DE25B00E70781EB03876265AEE84D0FE554A110036E') { throw 'Flutter engine checksum mismatch' }
+          Expand-Archive engine.zip engine
+          $engineRoot = Join-Path (Split-Path (Split-Path (Get-Command flutter).Source)) 'bin\cache\artifacts\engine\windows-x64-release'
+          Copy-Item 'engine\*' $engineRoot -Recurse -Force
+
+      - name: Patch Flutter SDK
+        shell: bash
+        run: |
+          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff "$(dirname "$(dirname "$(which flutter)")")"
+          cd "$(dirname "$(dirname "$(which flutter)")")"
+          git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: x86_64-pc-windows-msvc
+
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+
+      - name: Install native dependencies
+        shell: bash
+        run: vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+
+      - name: Generate Flutter/Rust bridge
+        shell: pwsh
+        run: |
+          dart pub global activate ffigen 8.0.2
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          flutter_rust_bridge_codegen --rust-input src/flutter_ffi.rs --dart-output flutter/lib/generated_bridge.dart --c-output flutter/windows/runner/bridge_generated.h
+
+      - name: Install Flutter packages
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate branded icons
+        shell: pwsh
+        run: |
+          choco install imagemagick --no-progress -y
+          magick flutter/assets/go2tec.png -background white -gravity center -extent 1864x1864 -resize 256x256 res/icon.png
+          magick res/icon.png -define icon:auto-resize=256,128,64,48,32,16 res/icon.ico
+          Copy-Item res/icon.ico flutter/windows/runner/resources/app_icon.ico -Force
+
+      - name: Rust policy tests
+        run: cargo test --locked --lib --features go2-quicksupport go2_quick_support
+
+      - name: Build portable executable
+        run: python build.py --portable --flutter --hwcodec --go2-quicksupport
+
+      - name: Collect and sign
+        shell: pwsh
+        env:
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          $source = Get-ChildItem . -Filter 'rustdesk-*-install.exe' | Select-Object -First 1
+          if (-not $source) { throw 'Portable executable not found' }
+          Copy-Item $source.FullName Go2QuickSupport.exe
+          [IO.File]::WriteAllBytes('codesign.pfx', [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+          signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f codesign.pfx /p $env:CODESIGN_PFX_PASSWORD Go2QuickSupport.exe
+          signtool verify /pa /v Go2QuickSupport.exe
+          (Get-FileHash Go2QuickSupport.exe -Algorithm SHA256).Hash.ToLower() + '  Go2QuickSupport.exe' | Set-Content Go2QuickSupport.exe.sha256
+          Remove-Item codesign.pfx -Force
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: Go2QuickSupport-windows-x64
+          path: |
+            Go2QuickSupport.exe
+            Go2QuickSupport.exe.sha256
+
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/go2quicksupport-v')
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844
+        with:
+          draft: true
+          files: |
+            Go2QuickSupport.exe
+            Go2QuickSupport.exe.sha256

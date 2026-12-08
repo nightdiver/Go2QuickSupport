@@ -159,6 +159,10 @@ flutter:
     - assets/
 
   fonts:
+    - family: Open Sans
+      fonts:
+        - asset: assets/OpenSans-Variable.ttf
+          weight: 300
     - family: GestureIcons
       fonts:
         - asset: assets/gestures.ttf

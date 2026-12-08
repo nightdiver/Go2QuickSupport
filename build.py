@@ -121,6 +121,10 @@ def make_parser():
              'Available: [Not used for now]. Special value is "ALL" and empty "". Default is empty.')
     parser.add_argument('--flutter', action='store_true',
                         help='Build flutter package', default=False)
+    parser.add_argument('--go2-quicksupport', action='store_true',
+                        help='Build the attended Go2QuickSupport client', default=False)
+    parser.add_argument('--go2-logo', type=str, default='',
+                        help='PNG logo copied into the Go2QuickSupport Flutter assets')
     parser.add_argument(
         '--hwcodec',
         action='store_true',
@@ -316,6 +320,8 @@ def linux_packaging_branch():
 
 def get_features(args):
     features = ['inline'] if not args.flutter else []
+    if args.go2_quicksupport:
+        features.append('go2-quicksupport')
     if args.hwcodec:
         features.append('hwcodec')
     if args.vram:
@@ -338,6 +344,17 @@ def get_features(args):
             features.append('screencapturekit')
     print("features:", features)
     return features
+
+
+def prepare_go2_branding(args):
+    if not args.go2_quicksupport or not args.go2_logo:
+        return
+    source = os.path.abspath(args.go2_logo)
+    target = os.path.abspath(os.path.join('flutter', 'assets', 'go2tec.png'))
+    if not os.path.isfile(source):
+        raise FileNotFoundError(f'Go2QuickSupport logo not found: {source}')
+    if source != target:
+        shutil.copy2(source, target)
 
 
 def generate_control_file(version):
@@ -914,6 +931,7 @@ def main():
             feats = ','.join(get_features(args))
         print(feats)
         return
+    prepare_go2_branding(args)
 
     if os.path.exists(exe_path):
         os.unlink(exe_path)

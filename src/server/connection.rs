@@ -3188,7 +3188,7 @@ impl Connection<'_> {
                         .await;
                 }
                 return true;
-            } else if self.is_recent_session(false) {
+            } else if !cfg!(feature = "go2-quicksupport") && self.is_recent_session(false) {
                 if !self.send_logon_response_and_keep_alive().await {
                     return false;
                 }
@@ -3215,6 +3215,12 @@ impl Connection<'_> {
                     self.try_start_cm(lr.my_id, lr.my_name, false);
                 } else {
                     self.update_failure_with_scope(failure, true, 0, FailureScope::Default);
+                    #[cfg(feature = "go2-quicksupport")]
+                    {
+                        self.check_update_temporary_password(true);
+                        self.try_start_cm(lr.my_id, lr.my_name, false);
+                        return true;
+                    }
                     if !self.begin_trusted_device().await {
                         return false;
                     }
