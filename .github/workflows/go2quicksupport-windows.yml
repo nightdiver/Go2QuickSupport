@@ -76,6 +76,10 @@ jobs:
         shell: bash
         run: vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
 
+      - name: Install Flutter packages
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
       - name: Generate Flutter/Rust bridge
         shell: pwsh
         run: |
@@ -83,10 +87,6 @@ jobs:
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
           flutter_rust_bridge_codegen --rust-input src/flutter_ffi.rs --dart-output flutter/lib/generated_bridge.dart --c-output flutter/windows/runner/bridge_generated.h
-
-      - name: Install Flutter packages
-        working-directory: flutter
-        run: flutter pub get --enforce-lockfile
 
       - name: Generate branded icons
         shell: pwsh
