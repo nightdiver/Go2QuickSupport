@@ -99,20 +99,28 @@ jobs:
       - name: Build portable executable
         run: python build.py --portable --flutter --hwcodec --go2-quicksupport
 
-      - name: Collect and sign
+      - name: Collect portable executable
+        shell: pwsh
+        run: |
+          $source = Get-ChildItem . -Filter 'rustdesk-*-install.exe' | Select-Object -First 1
+          if (-not $source) { throw 'Portable executable not found' }
+          Copy-Item $source.FullName Go2QuickSupport.exe
+
+      - name: Sign with Authenticode
+        if: ${{ secrets.CODESIGN_PFX_BASE64 != '' }}
         shell: pwsh
         env:
           CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
           CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
         run: |
-          $source = Get-ChildItem . -Filter 'rustdesk-*-install.exe' | Select-Object -First 1
-          if (-not $source) { throw 'Portable executable not found' }
-          Copy-Item $source.FullName Go2QuickSupport.exe
           [IO.File]::WriteAllBytes('codesign.pfx', [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
           signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f codesign.pfx /p $env:CODESIGN_PFX_PASSWORD Go2QuickSupport.exe
           signtool verify /pa /v Go2QuickSupport.exe
-          (Get-FileHash Go2QuickSupport.exe -Algorithm SHA256).Hash.ToLower() + '  Go2QuickSupport.exe' | Set-Content Go2QuickSupport.exe.sha256
           Remove-Item codesign.pfx -Force
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: (Get-FileHash Go2QuickSupport.exe -Algorithm SHA256).Hash.ToLower() + '  Go2QuickSupport.exe' | Set-Content Go2QuickSupport.exe.sha256
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

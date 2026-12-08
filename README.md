@@ -180,3 +180,11 @@ Please ensure that you run these commands from the root of the RustDesk reposito
 
 ![TCP Tunneling](https://github.com/rustdesk/rustdesk/assets/28412477/78e8708f-e87e-4570-8373-1360033ea6c5)
 
+# Go2QuickSupport
+
+Fork open source di RustDesk per l’assistenza remota presidiata del Service Desk Go2Tec. Il client Windows portable è incoming-only, richiede il consenso locale e usa esclusivamente server RustDesk self-hosted configurati in fase di build.
+
+La documentazione di compilazione, sicurezza e aggiornamento upstream è in [`docs/GO2QUICKSUPPORT.md`](docs/GO2QUICKSUPPORT.md).
+
+---
+
