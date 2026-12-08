@@ -22,6 +22,8 @@ env:
   GO2QS_HBBR_HOST: ${{ vars.GO2QS_HBBR_HOST }}
   GO2QS_SERVER_PUBLIC_KEY: ${{ secrets.GO2QS_SERVER_PUBLIC_KEY }}
   GO2QS_VERSION: ${{ inputs.product_version || github.ref_name }}
+  CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+  CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
 
 jobs:
   build:
@@ -107,11 +109,8 @@ jobs:
           Copy-Item $source.FullName Go2QuickSupport.exe
 
       - name: Sign with Authenticode
-        if: ${{ secrets.CODESIGN_PFX_BASE64 != '' }}
+        if: ${{ env.CODESIGN_PFX_BASE64 != '' }}
         shell: pwsh
-        env:
-          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
-          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
         run: |
           [IO.File]::WriteAllBytes('codesign.pfx', [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
           signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f codesign.pfx /p $env:CODESIGN_PFX_PASSWORD Go2QuickSupport.exe
