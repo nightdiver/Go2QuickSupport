@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
@@ -138,5 +140,3 @@ class _Go2QuickSupportPageState extends State<Go2QuickSupportPage>
     );
   }
 }
-import 'dart:io';
-
