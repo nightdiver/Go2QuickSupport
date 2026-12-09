@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -74,6 +73,23 @@ class _Go2QuickSupportPageState extends State<Go2QuickSupportPage>
     );
   }
 
+  Widget _connectionStatus(int status) {
+    final (label, color) = switch (status) {
+      1 => ('Pronto per la connessione', const Color(0xff32bea6)),
+      0 => ('Connessione al server…', const Color(0xffffa000)),
+      _ => ('Server non raggiungibile', _red),
+    };
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 8),
+      Text(label, style: const TextStyle(fontSize: 13)),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -104,7 +120,7 @@ class _Go2QuickSupportPageState extends State<Go2QuickSupportPage>
                       _valueCard(
                           context, 'Password temporanea', model.serverPasswd.text),
                       const SizedBox(height: 14),
-                      const OnlineStatusWidget(),
+                      _connectionStatus(model.connectStatus),
                       if (model.showElevation)
                         const Padding(
                           padding: EdgeInsets.only(top: 10),
