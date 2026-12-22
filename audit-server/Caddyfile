@@ -1,0 +1,4 @@
+{$AUDIT_FQDN} {
+    encode zstd gzip
+    reverse_proxy audit:8080
+}
