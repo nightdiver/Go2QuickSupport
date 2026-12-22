@@ -96,6 +96,8 @@ fn main() {
         "GO2QS_HBBR_HOST",
         "GO2QS_SERVER_PUBLIC_KEY",
         "GO2QS_VERSION",
+        "GO2QS_AUDIT_BASE_URL",
+        "GO2QS_AUDIT_TOKEN",
     ] {
         println!("cargo:rerun-if-env-changed={name}");
     }
@@ -104,6 +106,8 @@ fn main() {
             "GO2QS_HBBS_HOST",
             "GO2QS_HBBR_HOST",
             "GO2QS_SERVER_PUBLIC_KEY",
+            "GO2QS_AUDIT_BASE_URL",
+            "GO2QS_AUDIT_TOKEN",
         ] {
             if std::env::var(name).map_or(true, |value| value.trim().is_empty()) {
                 panic!("{name} must be set for a Go2QuickSupport build");

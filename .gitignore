@@ -62,3 +62,5 @@ flutter/web/
 # Local git worktrees
 .worktrees/
 flutter/*.sh
+/audit-server/.env
+/audit-server/.env.deploy

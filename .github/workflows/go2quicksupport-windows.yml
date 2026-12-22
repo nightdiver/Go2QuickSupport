@@ -22,6 +22,8 @@ env:
   GO2QS_HBBS_HOST: ${{ vars.GO2QS_HBBS_HOST }}
   GO2QS_HBBR_HOST: ${{ vars.GO2QS_HBBR_HOST }}
   GO2QS_SERVER_PUBLIC_KEY: ${{ secrets.GO2QS_SERVER_PUBLIC_KEY }}
+  GO2QS_AUDIT_BASE_URL: ${{ vars.GO2QS_AUDIT_BASE_URL }}
+  GO2QS_AUDIT_TOKEN: ${{ secrets.GO2QS_AUDIT_TOKEN }}
   GO2QS_VERSION: ${{ inputs.product_version || github.ref_name }}
   CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
   CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
@@ -110,6 +112,10 @@ jobs:
 
       - name: Rust policy tests
         run: cargo test --locked --lib --features go2-quicksupport go2_quick_support
+
+      - name: Audit collector tests
+        working-directory: audit-server
+        run: python -m unittest -v test_audit_server.py
 
       - name: Build portable executable
         run: python build.py --portable --flutter --hwcodec --go2-quicksupport

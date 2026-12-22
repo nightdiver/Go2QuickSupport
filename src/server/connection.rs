@@ -1612,16 +1612,25 @@ impl Connection<'_> {
     }
 
     fn get_api_server(&mut self) {
-        self.server_audit_conn = crate::get_audit_server(
-            Config::get_option("api-server"),
-            Config::get_option("custom-rendezvous-server"),
-            "conn".to_owned(),
-        );
-        self.server_audit_file = crate::get_audit_server(
-            Config::get_option("api-server"),
-            Config::get_option("custom-rendezvous-server"),
-            "file".to_owned(),
-        );
+        #[cfg(feature = "go2-quicksupport")]
+        {
+            self.server_audit_conn = crate::go2_quick_support::audit_url("conn");
+            self.server_audit_file = crate::go2_quick_support::audit_url("file");
+            return;
+        }
+        #[cfg(not(feature = "go2-quicksupport"))]
+        {
+            self.server_audit_conn = crate::get_audit_server(
+                Config::get_option("api-server"),
+                Config::get_option("custom-rendezvous-server"),
+                "conn".to_owned(),
+            );
+            self.server_audit_file = crate::get_audit_server(
+                Config::get_option("api-server"),
+                Config::get_option("custom-rendezvous-server"),
+                "file".to_owned(),
+            );
+        }
     }
 
     fn conn_audit_ref(&self) -> Option<&str> {
@@ -1672,7 +1681,7 @@ impl Connection<'_> {
         r#type: FileAuditType,
         path: &str,
         files: Vec<(String, i64)>,
-        info: Value,
+        _info: Value,
     ) {
         if self.server_audit_file.is_empty() {
             return;
@@ -1680,14 +1689,31 @@ impl Connection<'_> {
         let url = self.server_audit_file.clone();
         let file_num = files.len();
         let mut files = files;
-        files.sort_by(|a, b| b.1.cmp(&a.1));
-        files.truncate(10);
+        #[cfg(feature = "go2-quicksupport")]
+        let total_bytes = files.iter().map(|(_, size)| *size).sum::<i64>();
+        #[cfg(feature = "go2-quicksupport")]
+        files.clear();
+        #[cfg(not(feature = "go2-quicksupport"))]
+        {
+            files.sort_by(|a, b| b.1.cmp(&a.1));
+            files.truncate(10);
+        }
+        #[cfg(feature = "go2-quicksupport")]
+        let is_file = file_num == 1;
+        #[cfg(not(feature = "go2-quicksupport"))]
         let is_file = files.len() == 1 && files[0].0.is_empty();
-        let mut info = info;
+        #[cfg(feature = "go2-quicksupport")]
+        let mut info = json!({});
+        #[cfg(not(feature = "go2-quicksupport"))]
+        let mut info = _info;
         info["ip"] = json!(self.ip.clone());
         info["name"] = json!(self.lr.my_name.clone());
         info["num"] = json!(file_num);
         info["files"] = json!(files);
+        #[cfg(feature = "go2-quicksupport")]
+        info["total_bytes"] = json!(total_bytes);
+        #[cfg(feature = "go2-quicksupport")]
+        let path = "";
         let v = json!({
             "id":json!(Config::get_id()),
             "uuid":json!(crate::encode64(hbb_common::get_uuid())),
@@ -1705,6 +1731,9 @@ impl Connection<'_> {
     }
 
     fn post_alarm_audit(&self, typ: AlarmAuditType, info: Value) {
+        #[cfg(feature = "go2-quicksupport")]
+        let url = crate::go2_quick_support::audit_url("alarm");
+        #[cfg(not(feature = "go2-quicksupport"))]
         let url = crate::get_audit_server(
             Config::get_option("api-server"),
             Config::get_option("custom-rendezvous-server"),
@@ -1772,11 +1801,15 @@ impl Connection<'_> {
         const ATTEMPTS: usize = RETRY_BACKOFF_SECS.len() + 1;
         let body = v.to_string();
         let started = Instant::now();
+        #[cfg(feature = "go2-quicksupport")]
+        let header = crate::go2_quick_support::audit_authorization_header();
+        #[cfg(not(feature = "go2-quicksupport"))]
+        let header = String::new();
         let mut attempt = 0usize;
         loop {
             attempt += 1;
             let (retryable, err) =
-                match crate::post_request_with_status(url.clone(), body.clone(), "").await {
+                match crate::post_request_with_status(url.clone(), body.clone(), &header).await {
                     Ok((status, text)) => {
                         if (200..300).contains(&status) {
                             // Success is an empty body. hbbs reports handler

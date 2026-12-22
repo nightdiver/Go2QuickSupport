@@ -21,6 +21,26 @@ pub const SERVER_PUBLIC_KEY: &str = match option_env!("GO2QS_SERVER_PUBLIC_KEY")
     Some(value) => value,
     None => "",
 };
+pub const AUDIT_BASE_URL: &str = match option_env!("GO2QS_AUDIT_BASE_URL") {
+    Some(value) => value,
+    None => "",
+};
+const AUDIT_TOKEN: &str = match option_env!("GO2QS_AUDIT_TOKEN") {
+    Some(value) => value,
+    None => "",
+};
+
+pub fn audit_url(kind: &str) -> String {
+    format!(
+        "{}/api/audit/{}",
+        AUDIT_BASE_URL.trim_end_matches('/'),
+        kind
+    )
+}
+
+pub fn audit_authorization_header() -> String {
+    format!("Authorization: Bearer {}", AUDIT_TOKEN)
+}
 
 pub fn apply_build_policy() {
     *APP_NAME.write().unwrap() = PRODUCT_NAME.to_owned();
@@ -121,5 +141,14 @@ mod tests {
                 .map(String::as_str),
             Some("Y")
         );
+    }
+
+    #[test]
+    fn audit_endpoint_uses_the_dedicated_collector() {
+        assert_eq!(
+            audit_url("conn"),
+            format!("{}/api/audit/conn", AUDIT_BASE_URL.trim_end_matches('/'))
+        );
+        assert!(audit_authorization_header().starts_with("Authorization: Bearer "));
     }
 }
