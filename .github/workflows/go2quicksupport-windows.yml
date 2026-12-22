@@ -39,6 +39,10 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip --yes --no-progress
+
       - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
         with:
           channel: stable
