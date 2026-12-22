@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -21,14 +22,20 @@ class Go2QuickSupportPage extends StatefulWidget {
 }
 class _Go2QuickSupportPageState extends State<Go2QuickSupportPage>
     with WindowListener {
+  Timer? _updateTimer;
+
   @override
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
+      await gFFI.serverModel.fetchID();
+    });
   }
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     windowManager.removeListener(this);
     super.dispose();
   }
